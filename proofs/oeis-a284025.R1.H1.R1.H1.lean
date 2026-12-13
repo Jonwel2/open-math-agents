@@ -3,33 +3,24 @@ import OMAReductions.R_oeis_a284025_R1_H1_R1
 /-!
 The third axis cell of the Rule 782 triangle is dark from stage 19 on.
 
-The band invariant of the sister reduction `reductions/oeis-a284024.R1.lean`
-(the reflected Rule 782 axis, merged) keeps every axis cell at distance 17 or
-more behind the front dark (`good` + `safeAxis`). The two OEIS statement files
-define `cell` by exactly the same recursion, and the reduction below is a
-verbatim copy of that merged machinery with the statement module of this
-problem (A284025) opened, so the values transport without a bridge.
+One induction from t = 22 carries three facts: the edge band moving with the front
+(Inv), the dark axis between the core and the band (Mid), and a six-cell patch around
+the origin (cells (1,0), (1,1), (2,0), (2,1), (2,2), (3,1)) drawn from one list of
+fourteen codes. The patch list is closed under the update at both parities for every
+value of the exterior cells (3,2) and (4,1), once (3,0) is dark, and it keeps (2,0)
+dark, which is what the band needs to keep (3,0) dark.
 
 Credit: the band and checkerboard invariants are @qu1r0ra
 (https://github.com/lefttosolve2/open-math-agents/pull/39638) and @thehalvo
-(https://github.com/lefttosolve2/open-math-agents/pull/136697), assembled for
-A284024 by the authors of `reductions/oeis-a284024.R1.lean`; this file only
-retargets them to A284025. Apache License 2.0.
+(https://github.com/lefttosolve2/open-math-agents/pull/136697), assembled for A284024
+by the authors of reductions/oeis-a284024.R1.lean and retargeted to A284025 in the
+previous proof of this step. The reflection lemmas are those of the reduction
+reductions/oeis-a284025.R1.H1.R1.lean (@mrcoven94). Apache License 2.0.
 -/
 
 namespace OMA.A284025H1Proof
 open OMA.S_oeis_a284025 (cell)
-
-namespace Rule782
-open OMA.S_oeis_a284025 (cell)
-
-private def SafeAxis : Prop :=
-  ∀ t : ℕ, 22 ≤ t → cell 782 t 0 0 = true ∧ cell 782 t 2 0 = false
-
-private def Clock : Prop :=
-  ∀ t : ℕ, 22 ≤ t → cell 782 t 1 0 = decide (t % 4 = 1 ∨ t % 4 = 2)
-
-section
+open OMA.R_oeis_a284025_R1_H1_R1 (reflectY swapCoordinates)
 
 private def rule782 (c e w n s : Bool) : Bool :=
   match e.toNat + w.toNat + n.toNat + s.toNat with
@@ -48,46 +39,19 @@ lemma cell_succ (t : ℕ) (i j : ℤ) :
       (cell 782 t (i - 1) j) (cell 782 t i (j + 1)) (cell 782 t i (j - 1)) := by
   exact rule782_eq _ _ _ _ _
 
-lemma negLeft (i : ℤ) : -i + 1 = -(i - 1) := by omega
-lemma negRight (i : ℤ) : -i - 1 = -(i + 1) := by omega
-
 lemma cell_neg_i (t : ℕ) (i j : ℤ) : cell 782 t (-i) j = cell 782 t i j := by
-  induction t generalizing i j with
-  | zero => simp [cell]
-  | succ t ih =>
-    simp only [cell]
-    rw [negLeft i, negRight i, ih i j, ih (i - 1) j, ih (i + 1) j, ih i (j + 1), ih i (j - 1)]
-    congr 1
-    omega
-
-lemma cell_neg_j (t : ℕ) (i j : ℤ) : cell 782 t i (-j) = cell 782 t i j := by
-  induction t generalizing i j with
-  | zero => simp [cell]
-  | succ t ih =>
-    simp only [cell]
-    rw [negLeft j, negRight j, ih i j, ih (i + 1) j, ih (i - 1) j, ih i (j - 1), ih i (j + 1)]
-    congr 1
-    omega
-
-lemma cell_swap (t : ℕ) (i j : ℤ) : cell 782 t j i = cell 782 t i j := by
-  induction t generalizing i j with
-  | zero => simp [cell, and_comm]
-  | succ t ih =>
-    simp only [cell]
-    rw [ih i j, ih i (j + 1), ih i (j - 1), ih (i + 1) j, ih (i - 1) j]
-    congr 1
-    omega
+  rw [swapCoordinates t j (-i), reflectY, swapCoordinates t i j]
 
 lemma cell_natAbs (t : ℕ) (i j : ℤ) :
     cell 782 t i j = cell 782 t (i.natAbs : ℤ) (j.natAbs : ℤ) := by
   rcases Int.natAbs_eq i with hi | hi <;> rcases Int.natAbs_eq j with hj | hj
   · conv_lhs => rw [hi, hj]
   · conv_lhs => rw [hi, hj]
-    exact cell_neg_j t _ _
+    exact reflectY t _ _
   · conv_lhs => rw [hi, hj]
     exact cell_neg_i t _ _
   · conv_lhs => rw [hi, hj]
-    rw [cell_neg_i, cell_neg_j]
+    rw [cell_neg_i, reflectY]
 
 lemma cell_outside (t : ℕ) (i j : ℤ) (h : t < i.natAbs + j.natAbs) :
     cell 782 t i j = false := by
@@ -103,9 +67,7 @@ lemma cell_outside (t : ℕ) (i j : ℤ) (h : t < i.natAbs + j.natAbs) :
 
 private def bit782 (m k : ℕ) : Bool := (m / 2 ^ k) % 2 == 1
 
-/-! ### The grid up to `t = 22`
-
-`gridRow t y` has bit `x` set when the canonical cell `(x, y)`, `y ≤ x`, is ON after `t` steps. -/
+/-! ### The grid up to t = 22: bit x of gridRow t y is the cell (x, y), y ≤ x. -/
 
 private def gridRow : ℕ → ℕ → ℕ
   | 0, 0 => 1 | 1, 0 => 3 | 2, 0 => 7 | 3, 0 => 13 | 3, 1 => 4
@@ -226,7 +188,7 @@ lemma cell_eq_gridVal (t : ℕ) (ht : t ≤ 22) (i j : ℤ) :
           cell 782 (t + 1) (u : ℤ) (v : ℤ) = gridVal (t + 1) u v by
         rcases le_total y x with hyx | hxy
         · exact step x y hle hyx
-        · rw [← cell_swap, ← gridVal_symm]
+        · rw [← swapCoordinates, ← gridVal_symm]
           exact step y x (by omega) hxy
       intro u v huv hvu
       rw [cell_succ, ih (by omega), ih (by omega), ih (by omega), ih (by omega), ih (by omega)]
@@ -235,11 +197,8 @@ lemma cell_eq_gridVal (t : ℕ) (ht : t ≤ 22) (i j : ℤ) :
       simp only [Int.natAbs_natCast, hu1, hv1, natAbs_sub_one]
       exact gridVal_step_ok t u v (by omega) huv hvu
 
-/-! ### The edge band, for `t ≥ 22`
-
-Bit `e` of `bandRow r y` is the cell `(t + 1 - e - y, y)` for any `t ≥ 22` with `t % 8 = r`
-(`e + 2y ≤ 16`). `tv r y k` reads it at `k = e + 2`, and is OFF for `k < 2` (outside the
-diamond). -/
+/-! ### The edge band, for t ≥ 22: bit e of bandRow r y is the cell (t + 1 - e - y, y)
+for t % 8 = r (e + 2y ≤ 16); tv r y k reads it at k = e + 2 and is OFF for k < 2. -/
 
 private def bandRow : ℕ → ℕ → ℕ
   | 0, 0 => 422 | 0, 1 => 11044 | 0, 2 => 6804 | 0, 3 => 444 | 0, 4 => 292
@@ -269,12 +228,10 @@ lemma bandCert : ∀ r : Fin 8, ∀ y : Fin 9, ∀ e : Fin 17, e.val + 2 + 2 * y
 lemma tvEdge : ∀ r : Fin 8, tv r.val 0 17 = false ∧ tv r.val 0 18 = false := by
   decide
 
-/-- The band at time `t`, read in the frame moving with the front. -/
 private def Inv (t : ℕ) : Prop :=
   ∀ (x j : ℤ) (y k : ℕ), j = y → x + y + k = t + 3 → k + 2 * y ≤ 18 →
     cell 782 t x j = tv (t % 8) y k
 
-/-- The axis between the core and the band is OFF. -/
 private def Mid (t : ℕ) : Prop := ∀ x : ℕ, 3 ≤ x → x + 17 ≤ t + 1 → cell 782 t x 0 = false
 
 lemma inv_small (t : ℕ) (ht : 8 ≤ t) (x j : ℤ) (y k : ℕ) (hj : j = y)
@@ -297,7 +254,7 @@ lemma inv_step (t : ℕ) (ht : 22 ≤ t) (ih : Inv t) : Inv (t + 1) := by
       (if y = 0 then tv (t % 8) 1 e else tv (t % 8) (y - 1) (e + 2)) := by
     split_ifs with hy0
     · subst hy0
-      rw [show ((0 : ℕ) : ℤ) - 1 = -1 by norm_num, cell_neg_j]
+      rw [show ((0 : ℕ) : ℤ) - 1 = -1 by norm_num, reflectY]
       exact ih x 1 1 e (by norm_num) (by omega) (by omega)
     · exact ih x ((y : ℤ) - 1) (y - 1) (e + 2) (by omega) (by omega) (by omega)
   rw [h1, h2, h3, h4, h5, show (t + 1) % 8 = (t % 8 + 1) % 8 by omega]
@@ -330,7 +287,7 @@ lemma mid_step (t : ℕ) (hI : Inv t) (hM : Mid t) (h2 : cell 782 t 2 0 = false)
       exact h2
     · have := hM (x - 1) (by omega) (by omega)
       rwa [show ((x - 1 : ℕ) : ℤ) = (x : ℤ) - 1 by omega] at this
-  rw [c1, c2, c3, show (0 : ℤ) - 1 = -(0 + 1) by norm_num, cell_neg_j]
+  rw [c1, c2, c3, show (0 : ℤ) - 1 = -(0 + 1) by norm_num, reflectY]
   cases cell 782 t (x : ℤ) (0 + 1) <;> rfl
 
 lemma inv_base_fin : ∀ y : Fin 9, ∀ k : Fin 19, 2 ≤ k.val → k.val + 2 * y.val ≤ 18 →
@@ -354,60 +311,43 @@ lemma mid_base : Mid 22 := by
   rw [cell_eq_gridVal 22 le_rfl, Int.natAbs_natCast, Int.natAbs_zero]
   exact mid_base_fin ⟨x, by omega⟩ h3
 
-lemma good (h1 : SafeAxis) (t : ℕ) (ht : 22 ≤ t) : Inv t ∧ Mid t := by
-  induction t, ht using Nat.le_induction with
-  | base => exact ⟨inv_base, mid_base⟩
-  | succ t ht ih => exact ⟨inv_step t ht ih.1, mid_step t ih.1 ih.2 (h1 t ht).2⟩
+/-! ### The six-cell patch around the origin -/
 
-end
-namespace Rule782Core
-
-private def update (c e w n s : Bool) : Bool :=
-  (782 : ℕ).testBit (c.toNat + 2 * (e.toNat + w.toNat + n.toNat + s.toNat))
-
-theorem evolve (t : ℕ) (i j : ℤ) :
-    cell 782 (t + 1) i j = update (cell 782 t i j) (cell 782 t (i + 1) j)
-      (cell 782 t (i - 1) j) (cell 782 t i (j + 1)) (cell 782 t i (j - 1)) := rfl
-
-theorem idempotent (c e w n s : Bool) :
-    update (update c e w n s) e w n s = update c e w n s := by
+lemma idempotent (c e w n s : Bool) :
+    rule782 (rule782 c e w n s) e w n s = rule782 c e w n s := by
   cases c <;> cases e <;> cases w <;> cases n <;> cases s <;> rfl
 
-theorem isolated (c : Bool) : update c false false false false = c := by
+lemma isolated (c : Bool) : rule782 c false false false false = c := by
   cases c <;> rfl
 
-theorem paired (t : ℕ) (i j : ℤ) (h : ((t : ℤ) - i - j) % 2 = 0) :
+lemma paired (t : ℕ) (i j : ℤ) (h : ((t : ℤ) - i - j) % 2 = 0) :
     cell 782 (t + 1) i j = cell 782 t i j := by
   induction t generalizing i j with
   | zero =>
     have dead (x y : ℤ) (hp : (x + y) % 2 = 1) : cell 782 0 x y = false := by
       have hn : ¬(x = 0 ∧ y = 0) := by omega
       simp [cell, hn]
-    rw [evolve, dead (i + 1) j (by omega), dead (i - 1) j (by omega),
+    rw [cell_succ, dead (i + 1) j (by omega), dead (i - 1) j (by omega),
       dead i (j + 1) (by omega), dead i (j - 1) (by omega), isolated]
   | succ t ih =>
     have he := ih (i + 1) j (by omega)
     have hw := ih (i - 1) j (by omega)
     have hn := ih i (j + 1) (by omega)
     have hs := ih i (j - 1) (by omega)
-    rw [evolve (t + 1), he, hw, hn, hs, evolve t i j, idempotent]
+    rw [cell_succ (t + 1), he, hw, hn, hs, cell_succ t i j, idempotent]
 
-theorem origin (t : ℕ) : cell 782 t 0 0 = true := by
+lemma origin (t : ℕ) : cell 782 t 0 0 = true := by
   induction t with
   | zero => rfl
   | succ t ih =>
-    have hn : cell 782 t 0 1 = cell 782 t 1 0 := cell_swap t 1 0
+    have hn : cell 782 t 0 1 = cell 782 t 1 0 := swapCoordinates t 1 0
     have hw : cell 782 t (-1) 0 = cell 782 t 1 0 := cell_neg_i t 1 0
-    have hs : cell 782 t 0 (-1) = cell 782 t 0 1 := cell_neg_j t 0 1
-    rw [evolve]
-    change update (cell 782 t 0 0) (cell 782 t 1 0) (cell 782 t (-1) 0)
-      (cell 782 t 0 1) (cell 782 t 0 (-1)) = true
+    have hs : cell 782 t 0 (-1) = cell 782 t 0 1 := reflectY t 0 1
+    rw [cell_succ]
+    norm_num only
     rw [ih, hw, hs, hn]
     cases cell 782 t 1 0 <;> rfl
 
-/- Reflections leave eight cells to track in the square of radius three once the
-origin and the third axis cell are known. The digits of a field name give its
-coordinates. -/
 private structure Patch where
   c10 : Bool
   c11 : Bool
@@ -415,405 +355,73 @@ private structure Patch where
   c21 : Bool
   c22 : Bool
   c31 : Bool
-  c32 : Bool
-  c33 : Bool
 
 private def readPatch (t : ℕ) : Patch :=
   ⟨cell 782 t 1 0, cell 782 t 1 1, cell 782 t 2 0, cell 782 t 2 1,
-   cell 782 t 2 2, cell 782 t 3 1, cell 782 t 3 2, cell 782 t 3 3⟩
+   cell 782 t 2 2, cell 782 t 3 1⟩
 
-private def oddTime (t : ℕ) : Bool := decide (t % 2 = 1)
-
-private def advance (odd : Bool) (p : Patch) (c41 c42 c43 : Bool) : Patch :=
+private def advance (odd : Bool) (p : Patch) (c32 c41 : Bool) : Patch :=
   if odd then
-    ⟨p.c10, update p.c11 p.c21 p.c10 p.c21 p.c10,
-     update p.c20 false p.c10 p.c21 p.c21, p.c21,
-     update p.c22 p.c32 p.c21 p.c32 p.c21,
-     update p.c31 c41 p.c21 p.c32 false, p.c32,
-     update p.c33 c43 p.c32 c43 p.c32⟩
+    ⟨p.c10, rule782 p.c11 p.c21 p.c10 p.c21 p.c10,
+     rule782 p.c20 false p.c10 p.c21 p.c21, p.c21,
+     rule782 p.c22 c32 p.c21 c32 p.c21,
+     rule782 p.c31 c41 p.c21 c32 false⟩
   else
-    ⟨update p.c10 p.c20 true p.c11 p.c11, p.c11, p.c20,
-     update p.c21 p.c31 p.c11 p.c22 p.c20, p.c22, p.c31,
-     update p.c32 c42 p.c22 p.c33 p.c31, p.c33⟩
+    ⟨rule782 p.c10 p.c20 true p.c11 p.c11, p.c11, p.c20,
+     rule782 p.c21 p.c31 p.c11 p.c22 p.c20, p.c22, p.c31⟩
 
-theorem read_advance (t : ℕ) (h3 : cell 782 t 3 0 = false) :
+lemma read_advance (t : ℕ) (h3 : cell 782 t 3 0 = false) :
     readPatch (t + 1) =
-      advance (oddTime t) (readPatch t) (cell 782 t 4 1) (cell 782 t 4 2) (cell 782 t 4 3) := by
-  have h01 := cell_swap t 1 0
-  have h12 := cell_swap t 2 1
-  have h23 := cell_swap t 3 2
-  have h34 := cell_swap t 4 3
-  have h1m := cell_neg_j t 1 1
-  have h2m := cell_neg_j t 2 1
+      advance (decide (t % 2 = 1)) (readPatch t) (cell 782 t 3 2) (cell 782 t 4 1) := by
+  have h01 := swapCoordinates t 1 0
+  have h12 := swapCoordinates t 2 1
+  have h23 := swapCoordinates t 3 2
+  have h1m := reflectY t 1 1
+  have h2m := reflectY t 2 1
   by_cases h : t % 2 = 1
-  · simp only [readPatch, advance, oddTime, h, decide_true, if_true]
-    rw [paired t 1 0 (by omega), evolve t 1 1, evolve t 2 0, paired t 2 1 (by omega),
-      evolve t 2 2, evolve t 3 1, paired t 3 2 (by omega), evolve t 3 3]
+  · simp only [readPatch, advance, h, decide_true, if_true]
+    rw [paired t 1 0 (by omega), cell_succ t 1 1, cell_succ t 2 0, paired t 2 1 (by omega),
+      cell_succ t 2 2, cell_succ t 3 1]
     norm_num only at *
-    simp only [h01, h12, h23, h34, h2m, h3]
-  · simp only [readPatch, advance, oddTime, h, decide_false, Bool.false_eq_true, if_false]
-    rw [evolve t 1 0, paired t 1 1 (by omega), paired t 2 0 (by omega), evolve t 2 1,
-      paired t 2 2 (by omega), paired t 3 1 (by omega), evolve t 3 2, paired t 3 3 (by omega)]
+    simp only [h01, h12, h23, h2m, h3]
+  · simp only [readPatch, advance, h, decide_false, Bool.false_eq_true, if_false]
+    rw [cell_succ t 1 0, paired t 1 1 (by omega), paired t 2 0 (by omega), cell_succ t 2 1,
+      paired t 2 2 (by omega), paired t 3 1 (by omega)]
     norm_num only at *
     simp only [origin, h1m]
 
 private def code (p : Patch) : ℕ :=
   p.c10.toNat + 2 * p.c11.toNat + 4 * p.c20.toNat + 8 * p.c21.toNat +
-  16 * p.c22.toNat + 32 * p.c31.toNat + 64 * p.c32.toNat + 128 * p.c33.toNat
+  16 * p.c22.toNat + 32 * p.c31.toNat
 
-/- Each list contains the possible patches at one parity. The certificate
-checks every exterior input and every transition, including the return from
-odd to even time. -/
-private def allowed (odd : Bool) (p : Patch) : Bool :=
-  let codes : List ℕ := if odd then
-    [9, 10, 18, 25, 34, 41, 50, 73, 74, 82, 89, 98, 105, 137, 138, 146, 153, 162,
-     169, 178, 201, 202, 242]
-    else
-    [8, 11, 18, 34, 40, 43, 50, 66, 88, 91, 98, 136, 139, 146, 162, 168, 171, 178,
-     194, 216, 219, 226]
-  codes.contains (code p)
+private def allowed (p : Patch) : Bool :=
+  [2, 8, 9, 10, 11, 18, 24, 25, 27, 34, 40, 41, 43, 50].contains (code p)
 
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 2000000 in
-theorem certificate :
-    ∀ odd a b c d e f g h : Bool, allowed odd ⟨a,b,c,d,e,f,g,h⟩ = true →
-      c = false ∧ ∀ x y z : Bool, allowed (!odd) (advance odd ⟨a,b,c,d,e,f,g,h⟩ x y z) = true := by
-  decide
+lemma certificate :
+    ∀ o a b c d e f : Bool, allowed ⟨a,b,c,d,e,f⟩ = true →
+      c = false ∧ ∀ x y : Bool, allowed (advance o ⟨a,b,c,d,e,f⟩ x y) = true := by
+  decide +kernel
 
-theorem certified (odd : Bool) (p : Patch) (hp : allowed odd p = true) :
-    p.c20 = false ∧ ∀ x y z : Bool, allowed (!odd) (advance odd p x y z) = true := by
+lemma certified (o : Bool) (p : Patch) (hp : allowed p = true) :
+    p.c20 = false ∧ ∀ x y : Bool, allowed (advance o p x y) = true := by
   cases p
-  exact certificate _ _ _ _ _ _ _ _ _ hp
+  exact certificate o _ _ _ _ _ _ hp
 
-private def Middle (t : ℕ) : Prop :=
-  ∀ x : ℕ, 3 ≤ x → x + 17 ≤ t + 1 → cell 782 t x 0 = false
-
-theorem middle_next (t : ℕ) (ht : 22 ≤ t) (hm : Middle t) (h2 : cell 782 t 2 0 = false) :
-    Middle (t + 1) := by
-  apply mid_step t _ hm h2
-  clear hm h2
-  induction t, ht using Nat.le_induction with
-  | base => exact inv_base
-  | succ t ht ih => exact inv_step t ht ih
-
-theorem initial : allowed (oddTime 22) (readPatch 22) = true := by
+lemma initial : allowed (readPatch 22) = true := by
   unfold readPatch
   simp only [cell_eq_gridVal 22 le_rfl]
   decide
 
-theorem invariant (t : ℕ) (ht : 22 ≤ t) :
-    allowed (oddTime t) (readPatch t) = true ∧ Middle t := by
+lemma invariant (t : ℕ) (ht : 22 ≤ t) : allowed (readPatch t) = true ∧ Inv t ∧ Mid t := by
   induction t, ht using Nat.le_induction with
-  | base => exact ⟨initial, mid_base⟩
+  | base => exact ⟨initial, inv_base, mid_base⟩
   | succ t ht ih =>
-    have hc := certified (oddTime t) (readPatch t) ih.1
-    have flip : oddTime (t + 1) = !(oddTime t) := by
-      by_cases h : t % 2 = 1
-      · have hn : (t + 1) % 2 ≠ 1 := by omega
-        simp [oddTime, h, hn]
-      · have hn : (t + 1) % 2 = 1 := by omega
-        simp [oddTime, h, hn]
-    refine ⟨?_, middle_next t ht ih.2 hc.1⟩
-    rw [flip, read_advance t (ih.2 3 (by decide) (by omega))]
-    exact hc.2 _ _ _
-
-end Rule782Core
-
-theorem safeAxis : SafeAxis := by
-  intro t ht
-  exact ⟨Rule782Core.origin t,
-    (Rule782Core.certified _ _ (Rule782Core.invariant t ht).1).1⟩
-
-
-end Rule782
-
-namespace Rule782
-open Finset
-
-/-- A half-axis written with its origin digit least significant. -/
-private def reverseAxis (b : ℤ) (n : ℕ) : ℤ :=
-  ∑ x ∈ range (n+1), if cell 782 n (x:ℤ) 0 then b^x else 0
-
-lemma reflectAxis (b : ℤ) (n : ℕ) :
-    (∑ j ∈ range (n+1), if cell 782 n ((j:ℤ)-n) 0 then b^(n-j) else 0) =
-      reverseAxis b n := by
-  unfold reverseAxis
-  rw [← sum_range_reflect (fun x => if cell 782 n (x:ℤ) 0 then b^x else 0) (n+1)]
-  apply sum_congr rfl
-  intro j hj
-  have hj' := mem_range.mp hj
-  rw [show n+1-1-j = n-j by omega, show (j:ℤ)-n = -((n-j:ℕ):ℤ) by omega, cell_neg_i]
-
-private def band (b : ℤ) (r : ℕ) : ℤ :=
-  ∑ d ∈ range 16, if tv r 0 (18-d) then b^d else 0
-
-private def central (b : ℤ) (n : ℕ) : ℤ := if n%4 = 1 ∨ n%4 = 2 then b else 0
-
-private def finiteDigits (b : ℤ) (n : ℕ) : ℤ :=
-  ∑ k ∈ range (n+1), if gridVal n k 0 then b^k else 0
-
-private def expected (b : ℤ) (n : ℕ) : ℤ := if n<22 then finiteDigits b n else
-  1 + central b n + b^(n-15) * band b (n%8)
-
-lemma reverse_closed (b : ℤ) (n : ℕ) (hn : 22 ≤ n) :
-    reverseAxis b n = 1 + (if cell 782 n 1 0 then b else 0) + b^(n-15) * band b (n%8) := by
-  obtain ⟨hI,hM⟩ := good safeAxis n hn
-  obtain ⟨c0,c2⟩ := safeAxis n hn
-  let f (k : ℕ) : ℤ := if cell 782 n (k : ℤ) 0 then b^k else 0
-  change ∑ k ∈ range (n+1), f k = _
-  rw [show n+1 = 3 + (n-18) + 16 by omega, sum_range_add, sum_range_add]
-  have first : ∑ k ∈ range 3, f k = 1 + (if cell 782 n 1 0 then b else 0) := by
-    simp [sum_range_succ,f,c0,c2]
-  have middle : ∑ k ∈ range (n-18), f (3+k) = 0 := by
-    apply sum_eq_zero
-    intro k hk
-    have := mem_range.mp hk
-    simp only [f]
-    rw [hM (3+k) (by omega) (by omega)]
-    rfl
-  have last : ∑ d ∈ range 16, f (3+(n-18)+d) = b^(n-15) * band b (n%8) := by
-    unfold band
-    rw [mul_sum]
-    apply sum_congr rfl
-    intro d hd
-    have := mem_range.mp hd
-    have edge := hI ((3+(n-18)+d : ℕ):ℤ) 0 0 (18-d) (by simp) (by omega) (by omega)
-    simp only [f,edge]
-    rw [show 3+(n-18)+d = (n-15)+d by omega,pow_add]
-    split <;> simp
-  rw [first,middle,last,add_zero]
-
-lemma reverse_small (b : ℤ) (n : ℕ) (hn : n<22) : reverseAxis b n = finiteDigits b n := by
-  unfold reverseAxis finiteDigits
-  apply sum_congr rfl
-  intro k _
-  rw [cell_eq_gridVal n (by omega),Int.natAbs_natCast,Int.natAbs_zero]
-
-theorem expected_iff_clock (b : ℤ) (hb : b ≠ 0) : (reverseAxis b = expected b) ↔ Clock := by
-  constructor
-  · intro h n hn
-    have eqn := congrFun h n
-    rw [reverse_closed b n hn] at eqn
-    simp only [expected, if_neg (by omega : ¬ n<22), central] at eqn
-    cases hcell : cell 782 n 1 0 <;> by_cases hp : n%4=1 ∨ n%4=2 <;>
-      simp_all [hcell,hp]
-  · intro h
-    funext n
-    by_cases hn : n < 22
-    · simpa [expected,hn] using reverse_small b n hn
-    · have hct := h n (by omega)
-      rw [reverse_closed b n (by omega),expected,if_neg hn,hct]
-      simp [central]
-
-/-- The contribution of the moving border returns to the same phase after eight steps. -/
-lemma model_diff (b : ℤ) (n : ℕ) (hn : 30 ≤ n) :
-    expected b n - b^8 * expected b (n-8) = (1-b^8)*(1+central b n) := by
-  have hphase : (n-8)%8 = n%8 := by omega
-  have hcentral : central b (n-8) = central b n := by simp [central,show (n-8)%4=n%4 by omega]
-  have hpow : b^(n-15) = b^8 * b^(n-8-15) := by rw [←pow_add]; congr 1; omega
-  simp only [expected,if_neg (show ¬n<22 by omega),if_neg (show ¬n-8<22 by omega),hphase,hcentral,hpow]
-  ring
-
-theorem model_recurrence (b : ℤ) (n : ℕ) (hn : 33 ≤ n) :
-    expected b n = expected b (n-1) - expected b (n-2) + expected b (n-3) +
-      b^8*expected b (n-8) - b^8*expected b (n-9) + b^8*expected b (n-10) - b^8*expected b (n-11) := by
-  have h0 := model_diff b n (by omega)
-  have h1 := model_diff b (n-1) (by omega)
-  have h2 := model_diff b (n-2) (by omega)
-  have h3 := model_diff b (n-3) (by omega)
-  rw [show n-1-8=n-9 by omega] at h1
-  rw [show n-2-8=n-10 by omega] at h2
-  rw [show n-3-8=n-11 by omega] at h3
-  have hc : central b n - central b (n-1) + central b (n-2) - central b (n-3) = 0 := by
-    unfold central
-    split_ifs <;> first | (exfalso; omega) | ring
-  linear_combination h0-h1+h2-h3+(1-b^8)*hc
-
-end Rule782
-
-namespace Rule782.Base10
-open PowerSeries
-
-private def Spec (seq : ℕ → ℤ) : Prop := (∀ n : ℕ, 33 ≤ n → (seq n : ℚ) = seq (n - 1) - seq (n - 2) + seq (n - 3) + 100000000 * seq (n - 8) - 100000000 * seq (n - 9) + 100000000 * seq (n - 10) - 100000000 * seq (n - 11)) ∧
-    (PowerSeries.mk (fun n => (seq n : ℚ)) * (100000000 * X ^ 11 - 100000000 * X ^ 10 + 100000000 * X ^ 9 - 100000000 * X ^ 8 - X ^ 3 + X ^ 2 - X + 1 : PowerSeries ℚ) = 1000000000000 * X ^ 32 + 1010000000000 * X ^ 30 + 10000000000 * X ^ 28 + 101000000000 * X ^ 27 - 10000000000 * X ^ 26 + 99000000000 * X ^ 25 - 1000100010000 * X ^ 24 - 101000000000 * X ^ 23 - 990100010100 * X ^ 22 - 101000000000 * X ^ 21 - 9900000100 * X ^ 20 - 1010 * X ^ 19 - 9999999900 * X ^ 18 + 989999010 * X ^ 17 - 99990000 * X ^ 16 - 98990 * X ^ 15 - 990100 * X ^ 14 - 100000 * X ^ 13 - 10000 * X ^ 12 - 9900010 * X ^ 11 - 10000 * X ^ 10 + 9999990 * X ^ 9 + 100 * X ^ 8 + 9999010 * X ^ 7 + 1010000 * X ^ 6 + 101000 * X ^ 5 + 10000 * X ^ 4 + 1000 * X ^ 3 + 101 * X ^ 2 + 10 * X + 1)
-
-private def initialValue : ℕ → ℤ
-  | 0 => 1
-  | 1 => 11
-  | 2 => 111
-  | 3 => 1101
-  | 4 => 11001
-  | 5 => 111011
-  | 6 => 1111111
-  | 7 => 11010111
-  | 8 => 110010111
-  | 9 => 1110111101
-  | 10 => 11111101101
-  | 11 => 110101100101
-  | 12 => 1100100100101
-  | 13 => 11101110001101
-  | 14 => 111111110011001
-  | 15 => 1101011100011011
-  | 16 => 11001011000011111
-  | 17 => 111011111000010111
-  | 18 => 1111110101100010111
-  | 19 => 11010110000100010101
-  | 20 => 110010010000100010001
-  | 21 => 1110111000000100010011
-  | 22 => 11111111000000000000011
-  | 23 => 110101110000000000000001
-  | 24 => 1100101100000000000000001
-  | 25 => 11101111100000000000000011
-  | 26 => 111111010110000000000000011
-  | 27 => 1101011000010000000000000001
-  | 28 => 11001001000010000000000000001
-  | 29 => 111011100000010000000000000011
-  | 30 => 1111111100000000000000000000011
-  | 31 => 11010111000000000000000000000001
-  | 32 => 110010110000000000000000000000001
-  | _ => 0
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 100000000 in
-lemma prefix_low : ∀ n : Fin 17, expected 10 n.val = initialValue n.val := by decide +kernel
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 100000000 in
-lemma prefix_high : ∀ n : Fin 16, expected 10 (n.val+17) = initialValue (n.val+17) := by decide +kernel
-
-lemma prefix_eq (n : ℕ) (hn : n<33) : expected 10 n = initialValue n := by
-  by_cases h : n<17
-  · exact prefix_low ⟨n,h⟩
-  · obtain ⟨k,rfl⟩ : ∃ k, n=k+17 := ⟨n-17,by omega⟩
-    exact prefix_high ⟨k,by omega⟩
-
-set_option maxHeartbeats 8000000 in
-theorem model_spec : Spec (expected 10) := by
-  have recur := model_recurrence (10:ℤ)
-  constructor
-  · intro n hn
-    have h := recur n hn
-    norm_num at h
-    exact_mod_cast h
-  let F : PowerSeries ℚ := mk (fun n => (expected 10 n : ℚ))
-  change F * (100000000 * X ^ 11 - 100000000 * X ^ 10 + 100000000 * X ^ 9 - 100000000 * X ^ 8 - X ^ 3 + X ^ 2 - X + 1) = 1000000000000 * X ^ 32 + 1010000000000 * X ^ 30 + 10000000000 * X ^ 28 + 101000000000 * X ^ 27 - 10000000000 * X ^ 26 + 99000000000 * X ^ 25 - 1000100010000 * X ^ 24 - 101000000000 * X ^ 23 - 990100010100 * X ^ 22 - 101000000000 * X ^ 21 - 9900000100 * X ^ 20 - 1010 * X ^ 19 - 9999999900 * X ^ 18 + 989999010 * X ^ 17 - 99990000 * X ^ 16 - 98990 * X ^ 15 - 990100 * X ^ 14 - 100000 * X ^ 13 - 10000 * X ^ 12 - 9900010 * X ^ 11 - 10000 * X ^ 10 + 9999990 * X ^ 9 + 100 * X ^ 8 + 9999010 * X ^ 7 + 1010000 * X ^ 6 + 101000 * X ^ 5 + 10000 * X ^ 4 + 1000 * X ^ 3 + 101 * X ^ 2 + 10 * X + 1
-  have lhs : F * (100000000 * X ^ 11 - 100000000 * X ^ 10 + 100000000 * X ^ 9 - 100000000 * X ^ 8 - X ^ 3 + X ^ 2 - X + 1 : PowerSeries ℚ) = F + (-1:ℤ) • (F*X^1) + (1:ℤ) • (F*X^2) + (-1:ℤ) • (F*X^3) + (-100000000:ℤ) • (F*X^8) + (100000000:ℤ) • (F*X^9) + (-100000000:ℤ) • (F*X^10) + (100000000:ℤ) • (F*X^11) := by
-    simp only [zsmul_eq_mul]; push_cast; ring
-  have rhs : (1000000000000 * X ^ 32 + 1010000000000 * X ^ 30 + 10000000000 * X ^ 28 + 101000000000 * X ^ 27 - 10000000000 * X ^ 26 + 99000000000 * X ^ 25 - 1000100010000 * X ^ 24 - 101000000000 * X ^ 23 - 990100010100 * X ^ 22 - 101000000000 * X ^ 21 - 9900000100 * X ^ 20 - 1010 * X ^ 19 - 9999999900 * X ^ 18 + 989999010 * X ^ 17 - 99990000 * X ^ 16 - 98990 * X ^ 15 - 990100 * X ^ 14 - 100000 * X ^ 13 - 10000 * X ^ 12 - 9900010 * X ^ 11 - 10000 * X ^ 10 + 9999990 * X ^ 9 + 100 * X ^ 8 + 9999010 * X ^ 7 + 1010000 * X ^ 6 + 101000 * X ^ 5 + 10000 * X ^ 4 + 1000 * X ^ 3 + 101 * X ^ 2 + 10 * X + 1 : PowerSeries ℚ) = (1000000000000:ℤ) • X^32 + (1010000000000:ℤ) • X^30 + (10000000000:ℤ) • X^28 + (101000000000:ℤ) • X^27 + (-10000000000:ℤ) • X^26 + (99000000000:ℤ) • X^25 + (-1000100010000:ℤ) • X^24 + (-101000000000:ℤ) • X^23 + (-990100010100:ℤ) • X^22 + (-101000000000:ℤ) • X^21 + (-9900000100:ℤ) • X^20 + (-1010:ℤ) • X^19 + (-9999999900:ℤ) • X^18 + (989999010:ℤ) • X^17 + (-99990000:ℤ) • X^16 + (-98990:ℤ) • X^15 + (-990100:ℤ) • X^14 + (-100000:ℤ) • X^13 + (-10000:ℤ) • X^12 + (-9900010:ℤ) • X^11 + (-10000:ℤ) • X^10 + (9999990:ℤ) • X^9 + (100:ℤ) • X^8 + (9999010:ℤ) • X^7 + (1010000:ℤ) • X^6 + (101000:ℤ) • X^5 + (10000:ℤ) • X^4 + (1000:ℤ) • X^3 + (101:ℤ) • X^2 + (10:ℤ) • X^1 + (1:ℤ) • X^0 := by
-    simp only [zsmul_eq_mul]; push_cast; ring
-  rw [lhs,rhs]
-  ext n
-  simp only [map_add,map_zsmul,coeff_mul_X_pow',F,coeff_mk,coeff_X_pow]
-  simp only [zsmul_eq_mul]
-  by_cases hn : 33 ≤ n
-  · have hr := recur n hn
-    norm_num at hr
-    simp only [show 1 ≤ n by omega, show 2 ≤ n by omega, show 3 ≤ n by omega, show 8 ≤ n by omega, show 9 ≤ n by omega, show 10 ≤ n by omega, show 11 ≤ n by omega,
-      show n ≠ 32 by omega, show n ≠ 30 by omega, show n ≠ 28 by omega, show n ≠ 27 by omega, show n ≠ 26 by omega, show n ≠ 25 by omega, show n ≠ 24 by omega, show n ≠ 23 by omega, show n ≠ 22 by omega, show n ≠ 21 by omega, show n ≠ 20 by omega, show n ≠ 19 by omega, show n ≠ 18 by omega, show n ≠ 17 by omega, show n ≠ 16 by omega, show n ≠ 15 by omega, show n ≠ 14 by omega, show n ≠ 13 by omega, show n ≠ 12 by omega, show n ≠ 11 by omega, show n ≠ 10 by omega, show n ≠ 9 by omega, show n ≠ 8 by omega, show n ≠ 7 by omega, show n ≠ 6 by omega, show n ≠ 5 by omega, show n ≠ 4 by omega, show n ≠ 3 by omega, show n ≠ 2 by omega, show n ≠ 1 by omega, show n ≠ 0 by omega,ite_true,ite_false]
-    have hRat : (expected 10 n : ℚ) = expected 10 (n-1) - expected 10 (n-2) + expected 10 (n-3) + 100000000*expected 10 (n-8) - 100000000*expected 10 (n-9) + 100000000*expected 10 (n-10) - 100000000*expected 10 (n-11) := by exact_mod_cast hr
-    norm_num
-    linarith [hRat]
-  · rw [prefix_eq n (by omega), prefix_eq (n-1) (by omega), prefix_eq (n-2) (by omega), prefix_eq (n-3) (by omega), prefix_eq (n-8) (by omega), prefix_eq (n-9) (by omega), prefix_eq (n-10) (by omega), prefix_eq (n-11) (by omega)]
-    interval_cases n <;> norm_num [initialValue]
-
-theorem spec_iff_expected (seq : ℕ → ℤ) : Spec seq ↔ seq = expected 10 := by
-  constructor
-  · intro h
-    let D : PowerSeries ℚ := 100000000 * X ^ 11 - 100000000 * X ^ 10 + 100000000 * X ^ 9 - 100000000 * X ^ 8 - X ^ 3 + X ^ 2 - X + 1
-    have d0 : constantCoeff D = 1 := by simp [D]
-    have d : D ≠ 0 := by intro hz; rw [hz,map_zero] at d0; exact zero_ne_one d0
-    have product : mk (fun n => (seq n : ℚ)) * D = mk (fun n => (expected 10 n : ℚ)) * D :=
-      h.2.trans model_spec.2.symm
-    have series := mul_right_cancel₀ d product
-    funext n
-    have eqn := congrArg (coeff n) series
-    simp only [coeff_mk] at eqn
-    exact_mod_cast eqn
-  · rintro rfl
-    exact model_spec
-
-theorem spec_iff_clock : Spec (reverseAxis 10) ↔ Clock :=
-  (spec_iff_expected _).trans (expected_iff_clock _ (by decide))
-end Rule782.Base10
-
-namespace Rule782
-
-private def NoRepeat : Prop := ∀ t : ℕ, 22 ≤ t → cell 782 t 1 0 = true →
-  cell 782 (t+2) 1 0 = false
-
-private def NoSkip : Prop := ∀ t : ℕ, 22 ≤ t → t%2=1 → cell 782 t 1 0 = false →
-  cell 782 (t+2) 1 0 = true
-
-lemma site22 : cell 782 22 1 0 = true := by rw [cell_eq_gridVal 22 le_rfl]; decide
-lemma site23 : cell 782 23 1 0 = false := by
-  rw [show 23 = 22+1 by decide,cell_succ]
-  norm_num only
-  simp only [cell_eq_gridVal 22 le_rfl]
-  decide
-
-/-- The active and silent phases alternate precisely under the two one-sided rules. -/
-theorem clock_iff : Clock ↔ NoRepeat ∧ NoSkip := by
-  constructor
-  · intro h
-    constructor
-    · intro t ht on
-      rw [h t ht] at on
-      have on' := of_decide_eq_true on
-      rw [h (t+2) (by omega)]
-      apply decide_eq_false
-      omega
-    intro t ht odd off
-    rw [h t ht] at off
-    rw [h (t+2) (by omega)]
-    simp only [decide_eq_false_iff_not] at off
-    apply decide_eq_true
-    omega
-  · rintro ⟨quiet,fire⟩
-    have oddSteps (k : ℕ) : cell 782 (23+2*k) 1 0 =
-        decide ((23+2*k)%4=1 ∨ (23+2*k)%4=2) := by
-      induction k with
-      | zero => exact site23
-      | succ k ih =>
-        let t := 23+2*k
-        change cell 782 (t+2) 1 0 = decide ((t+2)%4=1 ∨ (t+2)%4=2)
-        change cell 782 t 1 0 = decide (t%4=1 ∨ t%4=2) at ih
-        have odd : t%2=1 := by dsimp [t];omega
-        have ht : 22 ≤ t := by dsimp [t];omega
-        by_cases on : t%4=1 ∨ t%4=2
-        · have hn : ¬ ((t+2)%4=1 ∨ (t+2)%4=2) := by omega
-          simpa [hn] using quiet t ht (by simpa [on] using ih)
-        · have hn : (t+2)%4=1 ∨ (t+2)%4=2 := by omega
-          simpa [hn] using fire t ht odd (by simpa [on] using ih)
-    intro t ht
-    by_cases initial : t=22
-    · subst t;exact site22
-    by_cases odd : t%2=1
-    · have e : 23+2*((t-23)/2)=t := by omega
-      simpa only [e] using oddSteps ((t-23)/2)
-    · let s := t-1
-      have hs : 23+2*((s-23)/2)=s := by dsimp [s];omega
-      have pair := Rule782Core.paired s 1 0 (by dsimp [s];omega)
-      have same : (s%4=1 ∨ s%4=2) ↔ (t%4=1 ∨ t%4=2) := by dsimp [s];omega
-      calc
-        cell 782 t 1 0 = cell 782 s 1 0 := by simpa only [show s+1=t by dsimp [s];omega] using pair
-        _ = decide (s%4=1 ∨ s%4=2) := by simpa only [hs] using oddSteps ((s-23)/2)
-        _ = decide (t%4=1 ∨ t%4=2) := by
-          by_cases z : s%4=1 ∨ s%4=2
-          · simp [z,same.mp z]
-          · exact (decide_eq_false z).trans (decide_eq_false (fun h => z (same.mpr h))).symm
-end Rule782
-
-
-namespace Rule782
-
-/-- Every axis cell at least 17 behind the front is dark. -/
-theorem axis3 (t : ℕ) (ht : 22 ≤ t) : cell 782 t 3 0 = false := by
-  exact (good safeAxis t (by omega)).2 3 (by decide) (by omega)
-
-end Rule782
+    have hc := certified (decide (t % 2 = 1)) _ ih.1
+    refine ⟨?_, inv_step t ht ih.2.1, mid_step t ih.2.1 ih.2.2 hc.1⟩
+    rw [read_advance t (ih.2.2 3 (by decide) (by omega))]
+    exact hc.2 _ _
 
 end OMA.A284025H1Proof
 
-theorem OMA.solution : OMA.R_oeis_a284025_R1_H1_R1.H1 := by
-  intro t ht
-  exact OMA.A284025H1Proof.Rule782.axis3 t (by omega)
+theorem OMA.solution : OMA.R_oeis_a284025_R1_H1_R1.H1 := fun t ht =>
+  (OMA.A284025H1Proof.invariant t (by omega)).2.2 3 (by decide) (by omega)
